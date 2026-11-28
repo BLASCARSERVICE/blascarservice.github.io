@@ -39,6 +39,10 @@
   .msg.warn { background:#3a2f12; color:#f3d98a; }
   .check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; padding:12px 14px; border-radius:12px; background:#1b2230; border:1px solid var(--line); color:var(--txt); font-size:15px; font-weight:400; }
   .check input { width:22px; height:22px; flex:none; margin-top:1px; }
+  .item { display:block; width:100%; text-align:left; margin-top:8px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:16px; font-weight:700; font-family:inherit; }
+  .item small { display:block; font-weight:400; color:var(--sub); font-size:13px; margin-top:2px; }
+  .item .tag { float:right; font-size:11px; font-weight:700; color:#f3d98a; background:#3a2f12; padding:3px 7px; border-radius:999px; }
+  .lista .opc { display:block; font-size:13px; margin-top:10px; }
   .salir { float:right; color:var(--sub); font-size:13px; background:none; border:0; text-decoration:underline; }
 </style>
 </head>
@@ -61,10 +65,18 @@
     <input id="patente" class="pat" placeholder="AB123CD" maxlength="9" autocapitalize="characters" required>
     <div id="infoCli"></div>
 
+    <div id="bloqueElegir" class="oculto">
+      <label for="buscaCli">¿De quién es el auto?</label>
+      <input id="buscaCli" placeholder="Buscá el cliente por nombre…">
+      <div id="listaCli" class="lista"></div>
+      <button class="prim sec" id="btnNuevo" type="button">+ Es un cliente nuevo</button>
+    </div>
+
     <div id="bloqueNuevo" class="oculto">
-      <label for="cliente">Nombre del cliente</label>
-      <input id="cliente" list="listaClientes" placeholder="Ej: JUAN PÉREZ">
-      <datalist id="listaClientes"></datalist>
+      <div id="nombreWrap">
+        <label for="cliente">Nombre del cliente</label>
+        <input id="cliente" placeholder="Ej: JUAN PÉREZ">
+      </div>
       <label for="modelo">Auto (marca y modelo)</label>
       <input id="modelo" placeholder="Ej: FIAT CRONOS">
     </div>
@@ -109,7 +121,7 @@
 
 <script>
   const $ = id => document.getElementById(id);
-  let PIN = '', DATOS = null, clienteEncontrado = null, kmConfirmado = false, elegidos = [];
+  let PIN = '', DATOS = null, clienteEncontrado = null, clienteElegido = null, modoNuevo = false, kmConfirmado = false, elegidos = [];
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const miles = n => String(n || '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -131,7 +143,6 @@
       .then(d => {
         PIN = pin; DATOS = d; guardarPin(pin);
         $('chips').innerHTML = d.tipos.map(t => '<button type="button" class="chip" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
-        $('listaClientes').innerHTML = d.clientes.map(c => '<option value="' + esc(c.nombre) + '">' + esc(c.auto) + '</option>').join('');
         mostrar('vPin', false); mostrar('f', true); mostrar('salir', true);
         $('patente').focus();
       })
@@ -161,53 +172,115 @@
   });
 
   // ---- Cliente ----
-  const clientePorNombre = n => DATOS.clientes.find(x => x.nombre.toUpperCase() === String(n || '').trim().toUpperCase());
-  function clienteActual() { return clienteEncontrado || clientePorNombre($('cliente').value); }
-
-  function mostrarNuevo(texto) {
-    clienteEncontrado = null;
-    $('infoCli').innerHTML = texto ? '<div class="nuevo">' + texto + '</div>' : '';
-    mostrar('bloqueNuevo', true); mostrar('bloqueTel', true);
+  const plano = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+  const clientePorNombre = n => DATOS.clientes.find(x => plano(x.nombre) === plano(n));
+  // Para el control de km: solo si es el mismo auto (no si el cliente trae otro auto)
+  function clienteActual() {
+    if (clienteEncontrado) return clienteEncontrado;
+    if (clienteElegido) return clienteElegido.pats.length ? null : clienteElegido;
+    return null;
   }
+
+  function ocultarCliente() {
+    clienteEncontrado = null; clienteElegido = null; modoNuevo = false;
+    $('infoCli').innerHTML = '';
+    ['bloqueElegir', 'bloqueNuevo', 'bloqueTel', 'bloqueReemplazo'].forEach(id => mostrar(id, false));
+    $('reemplaza').checked = false;
+  }
+
+  // Patente que no está cargada: Emma elige el cliente de la lista o lo da de alta
+  function pedirCliente(texto) {
+    ocultarCliente();
+    $('infoCli').innerHTML = '<div class="nuevo">' + texto + '</div>';
+    $('buscaCli').value = ''; pintarLista();
+    mostrar('bloqueElegir', true);
+  }
+
+  function pintarLista() {
+    const q = plano($('buscaCli').value), palabras = q.split(/\s+/).filter(Boolean);
+    let l = DATOS.clientes.filter(c => palabras.every(w => plano(c.nombre + ' ' + c.auto).indexOf(w) > -1));
+    if (!q) l = l.filter(c => !c.pats.length);
+    l.sort((a, b) => (a.pats.length ? 1 : 0) - (b.pats.length ? 1 : 0) || (a.baja ? 1 : 0) - (b.baja ? 1 : 0) || a.nombre.localeCompare(b.nombre));
+    const total = l.length;
+    $('listaCli').innerHTML =
+      (!q && total ? '<span class="opc">Clientes que todavía no tienen patente:</span>' : '') +
+      l.slice(0, 8).map(c => '<button type="button" class="item" data-n="' + esc(c.nombre) + '">' +
+        (c.pats.length ? '' : '<span class="tag">sin patente</span>') + esc(c.nombre) +
+        '<small>' + esc(c.auto || 'sin auto cargado') + (c.baja ? ' · de baja' : '') + '</small></button>').join('') +
+      (total > 8 ? '<span class="opc">…y ' + (total - 8) + ' más. Escribí el nombre para encontrarlo.</span>' : '') +
+      (q && !total ? '<span class="opc">No hay ningún cliente con ese nombre. Si es nuevo, tocá el botón de abajo.</span>' : '');
+  }
+  $('buscaCli').addEventListener('input', pintarLista);
+  $('listaCli').addEventListener('click', ev => {
+    const b = ev.target.closest('.item'); if (!b) return;
+    const c = DATOS.clientes.find(x => x.nombre === b.dataset.n);
+    if (c) elegirCliente(c);
+  });
+
+  function elegirCliente(c) {
+    const p = norm($('patente').value);
+    const otroAuto = c.pats.length > 0;
+    clienteEncontrado = null; clienteElegido = c; modoNuevo = false; kmConfirmado = false;
+    $('infoCli').innerHTML = '<div class="cliente"><b>' + esc(c.nombre) + '</b>' + esc(c.auto || '') +
+      (otroAuto
+        ? '<br><span class="opc">Ya tiene otro auto. La patente ' + esc(p) + ' se guarda como un auto aparte, con su propio historial.</span>'
+        : '<br><span class="opc">✔ Al guardar le queda cargada la patente ' + esc(p) + '.</span>' +
+          (c.ultKm ? '<br><span class="opc">Último km registrado: ' + miles(c.ultKm) + ' (' + esc(c.ultFecha) + ')</span>' : '')) +
+      (c.tel ? '' : '<br><span class="opc">No tiene celular cargado</span>') +
+      (c.baja ? '<br><span class="opc">Estaba de baja: al guardar se reactiva</span>' : '') +
+      '<br><a href="#" id="cambiarCli">Elegir otro cliente</a></div>';
+    $('cambiarCli').onclick = ev => { ev.preventDefault(); pedirCliente('¿De quién es el auto ' + esc(p) + '?'); };
+    mostrar('bloqueElegir', false);
+    // Pido el modelo solo si hace falta: auto nuevo del cliente, o cliente sin auto cargado
+    const pideModelo = otroAuto || !String(c.auto || '').trim();
+    mostrar('bloqueNuevo', pideModelo); mostrar('nombreWrap', false);
+    $('modelo').value = '';
+    mostrar('bloqueTel', !c.tel);
+    revisarReemplazo();
+    window.scrollTo(0, $('patente').getBoundingClientRect().top + window.scrollY - 20);
+  }
+
+  $('btnNuevo').onclick = () => {
+    const p = norm($('patente').value);
+    const q = $('buscaCli').value.trim();
+    clienteElegido = null; modoNuevo = true; kmConfirmado = false;
+    $('infoCli').innerHTML = '<div class="nuevo">Cliente nuevo con la patente ' + esc(p) + '. <a href="#" id="volverBuscar" style="color:var(--acc)">Volver a buscar</a></div>';
+    $('volverBuscar').onclick = ev => { ev.preventDefault(); pedirCliente('¿De quién es el auto ' + esc(p) + '?'); };
+    mostrar('bloqueElegir', false); mostrar('bloqueNuevo', true); mostrar('nombreWrap', true); mostrar('bloqueTel', true);
+    $('cliente').value = q.toUpperCase(); $('modelo').value = '';
+    $('cliente').focus();
+  };
 
   $('patente').addEventListener('input', () => {
     kmConfirmado = false;
     const p = norm($('patente').value);
-    if (p.length < 6) { $('infoCli').innerHTML = ''; mostrar('bloqueNuevo', false); mostrar('bloqueTel', false); clienteEncontrado = null; return; }
+    if (p.length < 6) { ocultarCliente(); return; }
+    if (clienteElegido || modoNuevo) return;   // ya eligió: no le borro lo que hizo
     const c = DATOS.clientes.filter(x => x.pats.indexOf(p) > -1).sort((a, b) => a.baja - b.baja)[0];
     if (c) {
+      ocultarCliente();
       clienteEncontrado = c;
-      mostrar('bloqueNuevo', false); mostrar('bloqueTel', !c.tel);
+      mostrar('bloqueTel', !c.tel);
       $('infoCli').innerHTML = '<div class="cliente"><b>' + esc(c.nombre) + '</b>' + esc(c.auto) +
         (c.ultKm ? '<br><span class="opc">Último km registrado: ' + miles(c.ultKm) + ' (' + esc(c.ultFecha) + ')</span>' : '') +
         (c.tel ? '' : '<br><span class="opc">No tiene celular cargado</span>') +
         (c.baja ? '<br><span class="opc">Estaba de baja: al guardar se reactiva</span>' : '') +
         '<br><a href="#" id="otroCli">No es este cliente</a></div>';
-      $('otroCli').onclick = ev => { ev.preventDefault(); mostrarNuevo('Escribí el cliente. Si ya existe, elegilo de la lista.'); };
-    } else {
-      mostrarNuevo('Patente nueva. Si el cliente ya vino antes, elegilo de la lista y le guardo la patente.');
+      $('otroCli').onclick = ev => { ev.preventDefault(); pedirCliente('¿De quién es ahora el auto ' + esc(p) + '? Elegilo o dalo de alta.'); };
+    } else if ($('bloqueElegir').classList.contains('oculto')) {
+      pedirCliente('La patente ' + esc(p) + ' no está cargada. Elegí de quién es o dalo de alta acá mismo.');
     }
   });
 
   // Cliente conocido que trae OTRO auto: preguntar si reemplaza al anterior
   function revisarReemplazo() {
-    const c = clienteEncontrado ? null : clientePorNombre($('cliente').value);
+    const c = clienteElegido;
     const p = norm($('patente').value);
     const otro = c && p.length >= 6 && c.pats.length && c.pats.indexOf(p) === -1;
     mostrar('bloqueReemplazo', !!otro);
     if (otro) $('reemplazoTxt').textContent = 'Este auto reemplaza a su auto anterior (' + c.auto + '). Marcalo si lo vendió: el anterior deja de recibir avisos.';
     else $('reemplaza').checked = false;
   }
-  $('cliente').addEventListener('input', revisarReemplazo);
-  $('patente').addEventListener('input', revisarReemplazo);
-
-  $('cliente').addEventListener('change', () => {
-    kmConfirmado = false;
-    revisarReemplazo();
-    const c = clientePorNombre($('cliente').value);
-    if (c && !$('modelo').value) $('modelo').value = c.auto.replace(/^[A-Z0-9 ]{6,9}\s-\s/, '');
-    if (c && c.tel && !$('telefono').value) $('telefono').value = c.tel;
-  });
   $('km').addEventListener('input', () => { kmConfirmado = false; $('guardar').textContent = 'Guardar trabajo'; });
 
   // ---- Control de km (por cliente: cada auto se compara solo con su propio historial) ----
@@ -224,7 +297,7 @@
     e.preventDefault();
     const d = {
       patente: $('patente').value,
-      cliente: clienteEncontrado ? clienteEncontrado.nombre : $('cliente').value,
+      cliente: clienteEncontrado ? clienteEncontrado.nombre : clienteElegido ? clienteElegido.nombre : $('cliente').value,
       modelo: clienteEncontrado ? '' : $('modelo').value,
       telefono: $('telefono').value,
       trabajo: elegidos[0] || '', extras: elegidos.slice(1), km: $('km').value, detalle: $('detalle').value,
@@ -232,7 +305,11 @@
       reemplaza: $('reemplaza').checked && !$('bloqueReemplazo').classList.contains('oculto')
     };
     const err = t => { $('msg').innerHTML = '<div class="msg err">' + t + '</div>'; };
-    if (!d.cliente.trim()) return err('Falta el cliente.');
+    if (norm(d.patente).length < 6) return err('Revisá la patente.');
+    if (!clienteEncontrado && !clienteElegido && !modoNuevo) return err('Elegí de quién es el auto en la lista, o tocá "Es un cliente nuevo".');
+    if (!d.cliente.trim()) return err('Falta el nombre del cliente.');
+    if (modoNuevo && !d.modelo.trim()) return err('Falta el auto (marca y modelo).');
+    if (modoNuevo && clientePorNombre(d.cliente)) { elegirCliente(clientePorNombre(d.cliente)); return err('Ese cliente ya existe: lo elegí de la lista. Revisá y tocá Guardar.'); }
     if (!d.trabajo && !d.detalle.trim()) return err('Marcá el tipo de trabajo o escribí qué se hizo.');
     if (!String(d.costo).replace(/\D/g, '')) return err('Falta el costo.');
     if (!d.pago) return err('Elegí cómo pagó (o "Pendiente" si todavía no pagó).');
@@ -288,8 +365,7 @@
     $('waNota').textContent = tel ? 'Se abre el chat con ' + r.nombre + ' y el mensaje ya escrito.' : 'No hay celular cargado: se abre WhatsApp para que elijas el contacto.';
   }
   $('otro').onclick = () => {
-    $('f').reset(); elegidos = []; pintarChips(); kmConfirmado = false; clienteEncontrado = null;
-    $('infoCli').innerHTML = ''; mostrar('bloqueNuevo', false); mostrar('bloqueTel', false); mostrar('bloqueReemplazo', false);
+    $('f').reset(); elegidos = []; pintarChips(); kmConfirmado = false; ocultarCliente();
     mostrar('vListo', false); mostrar('f', true); window.scrollTo(0, 0); $('patente').focus();
   };
 </script>
