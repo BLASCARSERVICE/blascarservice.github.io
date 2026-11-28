@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<title>BCS · Cargar trabajo</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e9ecf1; --sub:#9aa3b2; --acc:#f5b301; --ok:#4cd07d; --err:#ff8a80; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:520px; margin:0 auto; padding:22px 16px 60px; }
+  .marca { font-weight:800; letter-spacing:.08em; font-size:13px; color:var(--acc); }
+  h1 { font-size:24px; margin:4px 0 18px; }
+  label { display:block; font-size:13px; color:var(--sub); margin:14px 0 6px; font-weight:600; }
+  input, select, textarea { width:100%; font-size:18px; padding:13px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--txt); font-family:inherit; }
+  textarea { min-height:90px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--acc); border-color:transparent; }
+  .pat { text-transform:uppercase; letter-spacing:.12em; font-weight:800; font-size:22px; }
+  .fila2 { display:flex; gap:10px; } .fila2 > div { flex:1; }
+  .cliente { margin-top:10px; padding:12px 14px; border-radius:12px; background:#1d2a1f; border:1px solid #2f5a3a; font-size:15px; }
+  .cliente b { display:block; font-size:17px; }
+  .cliente a { color:var(--acc); font-size:13px; }
+  .nuevo { margin-top:10px; padding:12px 14px; border-radius:12px; background:#2a2414; border:1px solid #5a4a1f; font-size:14px; color:#f3d98a; }
+  button.prim { width:100%; margin-top:22px; font-size:19px; font-weight:800; padding:16px; border:0; border-radius:14px; background:var(--acc); color:#111; }
+  button.prim:disabled { opacity:.55; }
+  .msg { margin-top:14px; padding:12px 14px; border-radius:12px; font-size:15px; }
+  .msg.ok { background:#16301f; color:var(--ok); } .msg.err { background:#341a1a; color:var(--err); }
+  .opc { color:var(--sub); font-weight:400; }
+  .oculto { display:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { font-size:14px; font-weight:700; padding:10px 12px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--txt); }
+  .chip.sel { background:var(--acc); color:#111; border-color:var(--acc); }
+  .chip .n { display:inline-block; min-width:18px; margin-right:4px; font-size:12px; }
+  .wa { display:block; text-align:center; margin-top:16px; font-size:19px; font-weight:800; padding:16px; border-radius:14px; background:#25D366; color:#fff; text-decoration:none; }
+  button.sec { background:var(--card); color:var(--txt); border:1px solid var(--line); }
+  .msg.warn { background:#3a2f12; color:#f3d98a; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; padding:12px 14px; border-radius:12px; background:#1b2230; border:1px solid var(--line); color:var(--txt); font-size:15px; font-weight:400; }
+  .check input { width:22px; height:22px; flex:none; margin-top:1px; }
+  .salir { float:right; color:var(--sub); font-size:13px; background:none; border:0; text-decoration:underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="marca">BLAS CARS SERVICE <button class="salir oculto" id="salir" type="button">salir</button></div>
+  <h1>Cargar trabajo</h1>
+
+  <!-- PIN -->
+  <div id="vPin">
+    <label for="pin">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <button class="prim" id="entrar" type="button">Entrar</button>
+    <div id="msgPin"></div>
+  </div>
+
+  <!-- FORM -->
+  <form id="f" class="oculto" autocomplete="off">
+    <label for="patente">Patente</label>
+    <input id="patente" class="pat" placeholder="AB123CD" maxlength="9" autocapitalize="characters" required>
+    <div id="infoCli"></div>
+
+    <div id="bloqueNuevo" class="oculto">
+      <label for="cliente">Nombre del cliente</label>
+      <input id="cliente" list="listaClientes" placeholder="Ej: JUAN PÉREZ">
+      <datalist id="listaClientes"></datalist>
+      <label for="modelo">Auto (marca y modelo)</label>
+      <input id="modelo" placeholder="Ej: FIAT CRONOS">
+    </div>
+
+    <div id="bloqueTel" class="oculto">
+      <label for="telefono">Celular del cliente <span class="opc">(para avisarle del próximo service)</span></label>
+      <input id="telefono" type="tel" inputmode="tel" placeholder="Ej: 11 2345 6789">
+    </div>
+
+    <div id="bloqueReemplazo" class="oculto">
+      <label class="check"><input type="checkbox" id="reemplaza"> <span id="reemplazoTxt"></span></label>
+    </div>
+
+    <label>Tipo de trabajo <span class="opc">(tocá todos los que correspondan)</span></label>
+    <div id="chips" class="chips"></div>
+
+    <label for="km">Kilometraje</label>
+    <input id="km" inputmode="numeric" placeholder="Ej: 123456">
+
+    <label for="detalle">Qué se hizo</label>
+    <textarea id="detalle" placeholder="Ej: Service completo 10w40 + filtro de aire"></textarea>
+
+    <div class="fila2">
+      <div><label for="costo">Costo</label>
+        <input id="costo" inputmode="numeric" placeholder="$" required></div>
+      <div><label for="pago">Pago</label>
+        <select id="pago" required><option value="">Elegí…</option><option value="PEND">Pendiente</option><option value="EF">Efectivo</option><option value="TR">Transferencia</option><option value="CHEQ">Cheque</option></select></div>
+    </div>
+
+    <button class="prim" id="guardar" type="submit">Guardar trabajo</button>
+    <div id="msg"></div>
+  </form>
+
+  <!-- DESPUÉS DE GUARDAR -->
+  <div id="vListo" class="oculto">
+    <div class="msg ok" id="listoTxt"></div>
+    <a id="btnWa" class="wa" target="_blank" rel="noopener">Avisar al cliente por WhatsApp</a>
+    <div class="opc" id="waNota" style="margin-top:8px;font-size:13px"></div>
+    <button class="prim sec" id="otro" type="button">Cargar otro trabajo</button>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let PIN = '', DATOS = null, clienteEncontrado = null, kmConfirmado = false, elegidos = [];
+  const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const miles = n => String(n || '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const guardarPin = v => { try { localStorage.setItem('bcs_pin', v); } catch (e) {} };
+  const leerPin = () => { try { return localStorage.getItem('bcs_pin') || ''; } catch (e) { return ''; } };
+  const mostrar = (id, si) => $(id).classList.toggle('oculto', !si);
+  const API = 'https://script.google.com/macros/s/AKfycbyH90aZZnO0KgbFlrXCS7NQM2Ek_srMY63dBSOxyaxWBgks5Qa7z-9YuNQs6b5HBJiE/exec';
+  async function api(body) {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Error');
+    return j.data;
+  }
+
+  // ---- PIN ----
+  function entrar(pin, silencioso) {
+    $('entrar').disabled = true;
+    api({ accion: 'datos', pin: pin })
+      .then(d => {
+        PIN = pin; DATOS = d; guardarPin(pin);
+        $('chips').innerHTML = d.tipos.map(t => '<button type="button" class="chip" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
+        $('listaClientes').innerHTML = d.clientes.map(c => '<option value="' + esc(c.nombre) + '">' + esc(c.auto) + '</option>').join('');
+        mostrar('vPin', false); mostrar('f', true); mostrar('salir', true);
+        $('patente').focus();
+      })
+      .catch(err => {
+        $('entrar').disabled = false; guardarPin('');
+        if (!silencioso) $('msgPin').innerHTML = '<div class="msg err">' + esc(String(err.message).indexOf('PIN') > -1 ? 'PIN incorrecto' : 'No se pudo conectar. Probá de nuevo.') + '</div>';
+      });
+  }
+  $('entrar').onclick = () => entrar($('pin').value.trim());
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') entrar($('pin').value.trim()); });
+  $('salir').onclick = () => { guardarPin(''); location.reload(); };
+  const pinGuardado = leerPin(); if (pinGuardado) entrar(pinGuardado, true);
+
+  // ---- Tipos de trabajo (el 1º tocado es el principal) ----
+  function pintarChips() {
+    document.querySelectorAll('.chip').forEach(b => {
+      const i = elegidos.indexOf(b.dataset.t);
+      b.classList.toggle('sel', i > -1);
+      b.innerHTML = (i > -1 ? '<span class="n">' + (i === 0 ? '★' : (i + 1)) + '</span>' : '') + esc(b.dataset.t);
+    });
+  }
+  $('chips').addEventListener('click', ev => {
+    const b = ev.target.closest('.chip'); if (!b) return;
+    const t = b.dataset.t, i = elegidos.indexOf(t);
+    if (i > -1) elegidos.splice(i, 1); else elegidos.push(t);
+    pintarChips();
+  });
+
+  // ---- Cliente ----
+  const clientePorNombre = n => DATOS.clientes.find(x => x.nombre.toUpperCase() === String(n || '').trim().toUpperCase());
+  function clienteActual() { return clienteEncontrado || clientePorNombre($('cliente').value); }
+
+  function mostrarNuevo(texto) {
+    clienteEncontrado = null;
+    $('infoCli').innerHTML = texto ? '<div class="nuevo">' + texto + '</div>' : '';
+    mostrar('bloqueNuevo', true); mostrar('bloqueTel', true);
+  }
+
+  $('patente').addEventListener('input', () => {
+    kmConfirmado = false;
+    const p = norm($('patente').value);
+    if (p.length < 6) { $('infoCli').innerHTML = ''; mostrar('bloqueNuevo', false); mostrar('bloqueTel', false); clienteEncontrado = null; return; }
+    const c = DATOS.clientes.filter(x => x.pats.indexOf(p) > -1).sort((a, b) => a.baja - b.baja)[0];
+    if (c) {
+      clienteEncontrado = c;
+      mostrar('bloqueNuevo', false); mostrar('bloqueTel', !c.tel);
+      $('infoCli').innerHTML = '<div class="cliente"><b>' + esc(c.nombre) + '</b>' + esc(c.auto) +
+        (c.ultKm ? '<br><span class="opc">Último km registrado: ' + miles(c.ultKm) + ' (' + esc(c.ultFecha) + ')</span>' : '') +
+        (c.tel ? '' : '<br><span class="opc">No tiene celular cargado</span>') +
+        (c.baja ? '<br><span class="opc">Estaba de baja: al guardar se reactiva</span>' : '') +
+        '<br><a href="#" id="otroCli">No es este cliente</a></div>';
+      $('otroCli').onclick = ev => { ev.preventDefault(); mostrarNuevo('Escribí el cliente. Si ya existe, elegilo de la lista.'); };
+    } else {
+      mostrarNuevo('Patente nueva. Si el cliente ya vino antes, elegilo de la lista y le guardo la patente.');
+    }
+  });
+
+  // Cliente conocido que trae OTRO auto: preguntar si reemplaza al anterior
+  function revisarReemplazo() {
+    const c = clienteEncontrado ? null : clientePorNombre($('cliente').value);
+    const p = norm($('patente').value);
+    const otro = c && p.length >= 6 && c.pats.length && c.pats.indexOf(p) === -1;
+    mostrar('bloqueReemplazo', !!otro);
+    if (otro) $('reemplazoTxt').textContent = 'Este auto reemplaza a su auto anterior (' + c.auto + '). Marcalo si lo vendió: el anterior deja de recibir avisos.';
+    else $('reemplaza').checked = false;
+  }
+  $('cliente').addEventListener('input', revisarReemplazo);
+  $('patente').addEventListener('input', revisarReemplazo);
+
+  $('cliente').addEventListener('change', () => {
+    kmConfirmado = false;
+    revisarReemplazo();
+    const c = clientePorNombre($('cliente').value);
+    if (c && !$('modelo').value) $('modelo').value = c.auto.replace(/^[A-Z0-9 ]{6,9}\s-\s/, '');
+    if (c && c.tel && !$('telefono').value) $('telefono').value = c.tel;
+  });
+  $('km').addEventListener('input', () => { kmConfirmado = false; $('guardar').textContent = 'Guardar trabajo'; });
+
+  // ---- Control de km (por cliente: cada auto se compara solo con su propio historial) ----
+  function avisoKm() {
+    const c = clienteActual(); const km = Number(String($('km').value).replace(/\D/g, ''));
+    if (!c || !c.ultKm || !km) return '';
+    if (km < c.ultKm) return 'El km que pusiste (' + miles(km) + ') es MENOR que el último registrado de ' + c.nombre + ' (' + miles(c.ultKm) + ' el ' + c.ultFecha + ').';
+    if (km - c.ultKm > 60000) return 'Son ' + miles(km - c.ultKm) + ' km más que la última vez (' + miles(c.ultKm) + ' el ' + c.ultFecha + '). ¿Está bien?';
+    return '';
+  }
+
+  // ---- Guardar ----
+  $('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const d = {
+      patente: $('patente').value,
+      cliente: clienteEncontrado ? clienteEncontrado.nombre : $('cliente').value,
+      modelo: clienteEncontrado ? '' : $('modelo').value,
+      telefono: $('telefono').value,
+      trabajo: elegidos[0] || '', extras: elegidos.slice(1), km: $('km').value, detalle: $('detalle').value,
+      costo: $('costo').value, pago: $('pago').value,
+      reemplaza: $('reemplaza').checked && !$('bloqueReemplazo').classList.contains('oculto')
+    };
+    const err = t => { $('msg').innerHTML = '<div class="msg err">' + t + '</div>'; };
+    if (!d.cliente.trim()) return err('Falta el cliente.');
+    if (!d.trabajo && !d.detalle.trim()) return err('Marcá el tipo de trabajo o escribí qué se hizo.');
+    if (!String(d.costo).replace(/\D/g, '')) return err('Falta el costo.');
+    if (!d.pago) return err('Elegí cómo pagó (o "Pendiente" si todavía no pagó).');
+    const aviso = avisoKm();
+    if (aviso && !kmConfirmado) {
+      kmConfirmado = true;
+      $('msg').innerHTML = '<div class="msg warn">⚠️ ' + esc(aviso) + '<br>Si está bien, tocá <b>Guardar igual</b>. Si no, corregí el km.</div>';
+      $('guardar').textContent = 'Guardar igual';
+      return;
+    }
+    $('guardar').disabled = true; $('msg').innerHTML = '<div class="msg">Guardando…</div>';
+    api({ accion: 'guardar', pin: PIN, d: d })
+      .then(r => {
+        $('guardar').disabled = false; $('guardar').textContent = 'Guardar trabajo'; $('msg').innerHTML = '';
+        // Actualizo la lista local
+        let c = DATOS.clientes.find(x => x.nombre === r.nombre);
+        if (!c) { c = { nombre: r.nombre, auto: r.auto, tel: r.tel, pats: [], ultKm: null, ultFecha: '' }; DATOS.clientes.push(c); }
+        if (r.patente && c.pats.indexOf(r.patente) === -1) c.pats.push(r.patente);
+        if (r.tel) c.tel = r.tel;
+        if (r.km) { c.ultKm = Number(r.km.replace(/\D/g, '')); c.ultFecha = 'hoy'; }
+        prepararWhatsApp(r);
+        mostrar('f', false); mostrar('vListo', true); window.scrollTo(0, 0);
+      })
+      .catch(er => {
+        $('guardar').disabled = false;
+        err('No se guardó: ' + esc(er.message));
+      });
+  });
+
+  // ---- Avisar al cliente ----
+  function telWa(t) {
+    let d = String(t || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.indexOf('54') === 0) d = d.slice(2);
+    if (d.indexOf('9') === 0 && d.length === 11) d = d.slice(1);
+    if (d.indexOf('0') === 0) d = d.slice(1);
+    if (d.length === 12) { for (const a of [2, 3, 4]) { if (d.substr(a, 2) === '15') { d = d.slice(0, a) + d.slice(a + 2); break; } } }
+    if (d.length === 8) d = '11' + d;
+    return d.length === 10 ? '549' + d : '';
+  }
+  function prepararWhatsApp(r) {
+    const trabajos = r.trabajos.map(t => t.charAt(0) + t.slice(1).toLowerCase()).join(', ');
+    const msg = '¡Hola! Te escribimos de Blas Cars Service 🔧\n' +
+      'Ya terminamos con tu ' + (r.auto || 'auto') + '.\n' +
+      (trabajos ? 'Trabajo: ' + trabajos + '\n' : '') +
+      (r.detalle ? 'Detalle: ' + r.detalle + '\n' : '') +
+      (r.km ? 'Kilometraje: ' + r.km + ' km\n' : '') +
+      (r.patente ? '\nAcá tenés el historial completo de tu auto: ' + DATOS.url + '?pat=' + r.patente + '\n' : '') +
+      '\n¡Gracias por confiar en nosotros!';
+    const tel = telWa(r.tel);
+    $('listoTxt').innerHTML = '✔ Guardado en la planilla (fila ' + r.fila + ').';
+    $('btnWa').href = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg);
+    $('waNota').textContent = tel ? 'Se abre el chat con ' + r.nombre + ' y el mensaje ya escrito.' : 'No hay celular cargado: se abre WhatsApp para que elijas el contacto.';
+  }
+  $('otro').onclick = () => {
+    $('f').reset(); elegidos = []; pintarChips(); kmConfirmado = false; clienteEncontrado = null;
+    $('infoCli').innerHTML = ''; mostrar('bloqueNuevo', false); mostrar('bloqueTel', false); mostrar('bloqueReemplazo', false);
+    mostrar('vListo', false); mostrar('f', true); window.scrollTo(0, 0); $('patente').focus();
+  };
+</script>
+</body>
+</html>
