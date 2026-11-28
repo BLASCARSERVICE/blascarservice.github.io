@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<meta name="robots" content="noindex">
+<title>BCS · Dar de baja</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e9ecf1; --sub:#9aa3b2; --acc:#f5b301; --ok:#4cd07d; --err:#ff8a80; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:520px; margin:0 auto; padding:28px 18px 48px; }
+  .marca { font-weight:800; letter-spacing:.08em; font-size:13px; color:var(--acc); }
+  h1 { font-size:24px; margin:6px 0 16px; }
+  .caja { padding:16px; border-radius:14px; background:var(--card); border:1px solid var(--line); font-size:16px; line-height:1.45; }
+  .caja b { font-size:18px; }
+  button { width:100%; margin-top:18px; font-size:18px; font-weight:800; padding:16px; border:0; border-radius:14px; background:var(--acc); color:#111; }
+  button:disabled { opacity:.55; }
+  .msg { margin-top:14px; padding:12px 14px; border-radius:12px; font-size:15px; }
+  .ok { background:#16301f; color:var(--ok); } .err { background:#341a1a; color:var(--err); }
+  .sub { color:var(--sub); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="marca">BLAS CARS SERVICE</div>
+  <h1>Ya no tiene el auto</h1>
+  <div id="cont"></div>
+</div>
+<script>
+{
+  const API = 'https://script.google.com/macros/s/AKfycbyH90aZZnO0KgbFlrXCS7NQM2Ek_srMY63dBSOxyaxWBgks5Qa7z-9YuNQs6b5HBJiE/exec';
+  const q = new URLSearchParams(location.search);
+  const c = q.get('c') || '', t = q.get('t') || '';
+  const cont = document.getElementById('cont');
+  const esc = s => String(s || '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+
+  if (!c || !t) {
+    cont.innerHTML = '<div class="msg err">Link incompleto. Abrilo de nuevo desde el mail.</div>';
+  } else {
+    cont.innerHTML = '<div class="caja">Vas a marcar a <b>' + esc(c) + '</b> como que <b>ya no tiene ese auto</b>.' +
+      '<div class="sub">Deja de aparecer en los avisos de service. Su historial queda guardado igual.</div></div>' +
+      '<button id="ok" type="button">Confirmar baja</button><div id="msg"></div>';
+    document.getElementById('ok').addEventListener('click', async () => {
+      const b = document.getElementById('ok'), m = document.getElementById('msg');
+      b.disabled = true; m.innerHTML = '<div class="msg">Guardando…</div>';
+      try {
+        const r = await fetch(API, { method: 'POST', body: JSON.stringify({ accion: 'baja', c: c, t: t }) });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error);
+        b.remove();
+        m.innerHTML = '<div class="msg ok">✔ Listo. ' + esc(j.data.nombre) + (j.data.auto ? ' (' + esc(j.data.auto) + ')' : '') +
+          (j.data.yaEstaba ? ' ya estaba dado de baja.' : ' quedó dado de baja en la planilla.') + '</div>';
+      } catch (e) {
+        b.disabled = false;
+        m.innerHTML = '<div class="msg err">No se pudo: ' + esc(e.message) + '</div>';
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>
